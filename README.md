@@ -175,7 +175,9 @@ python3 -m http.server 8000    # poi apri http://localhost:8000/?circolo=prova (
 <summary>Rifare tutto da zero (nuovo progetto Firebase)</summary>
 
 1. https://console.firebase.google.com → Crea progetto (piano gratuito Spark, senza Analytics).
-2. Authentication → Metodo di accesso → **Anonimo** → Attiva.
+2. Authentication → Metodo di accesso → **Anonimo** → Attiva. Poi Authentication → Impostazioni → **disattiva la pulizia
+   automatica degli account anonimi** (attiva di serie): dopo 30 giorni cancella l'account del telefono e il socio deve
+   rientrare con nome e PIN (successo il 4/12/2026 a quasi tutti).
 3. Firestore Database → Crea database → `eur3 (Europe)` → modalità produzione.
 4. Firestore → Regole: incolla `firestore.rules` con la parola admin vera al posto di `CAMBIAMI` → Pubblica.
    In `functions/.env` metti `CODICE_CIRCOLO=<codice>` e pubblica le funzioni (piano Blaze, resta nella quota gratuita).

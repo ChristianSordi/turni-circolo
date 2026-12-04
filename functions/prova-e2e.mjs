@@ -65,6 +65,15 @@ assert.deepEqual(inviate.filter((i) => !delMese(i)).map((i) => i.endpoint), ['ht
 assert.equal(inviate[0].titolo, 'Domani hai il turno al circolo');
 assert.equal((await db.doc('promemoria/vecchio').get()).exists, false);
 
+// Stesso telefono con due iscrizioni (account anonimo rifatto): un solo avviso, all'ultima; la vecchia si cancella.
+inviate.length = 0;
+await db.doc('dispositivi/anna2').set({ id: 'anna', segreto: 'chiave-anna' });
+await db.doc('promemoria/anna2').set({ id: 'anna', endpoint: 'https://push.prova/anna', p256dh: 'x', auth: 'y' });
+await promemoria.run({});
+assert.deepEqual(inviate.filter((i) => !delMese(i)).map((i) => i.endpoint), ['https://push.prova/anna']);
+assert.equal((await db.doc('promemoria/anna').get()).exists, false);
+assert.equal((await db.doc('promemoria/anna2').get()).exists, true);
+
 // Turno di domani senza id (modificato a mano dalla console): non arriva nessun avviso, a nessuno.
 inviate.length = 0;
 await db.doc(`turni/${iso(domani)}`).set({ nome: 'Senza id' });

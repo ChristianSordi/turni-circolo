@@ -24,12 +24,17 @@ async function invia(db, { a, tranne, tutti, titolo, testo }) {
   if (!valido(a) && !valido(tranne) && tutti !== true) return 0;
   const iscritti = valido(a) ? db.collection('promemoria').where('id', '==', a) : db.collection('promemoria');
   let inviati = 0;
-  for (const p of (await iscritti.get()).docs) {
+  // Stesso telefono iscritto due volte (account anonimo rifatto, telefono passato a un altro socio): vale l'iscrizione
+  // più recente, le altre si cancellano. Così un telefono riceve ogni avviso una volta sola.
+  const visti = new Set();
+  const docs = (await iscritti.get()).docs.sort((x, y) => y.updateTime.toMillis() - x.updateTime.toMillis());
+  for (const p of docs) {
     const { id, endpoint, p256dh, auth } = p.data();
-    if (id === tranne) continue;
     const d = (await db.doc(`dispositivi/${p.id}`).get()).data();
     const persona = d && (await db.doc(`persone/${d.segreto}`).get()).data();
-    if (persona?.id !== id) { await p.ref.delete(); continue; }
+    if (persona?.id !== id || visti.has(endpoint)) { await p.ref.delete(); continue; }
+    visti.add(endpoint);
+    if (id === tranne) continue;
     try {
       await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify({ titolo, testo }), { TTL: 12 * 3600 });
       inviati++;

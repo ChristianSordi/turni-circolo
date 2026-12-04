@@ -1018,7 +1018,10 @@ async function disegnaPromemoria() {
     return;
   }
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-  const attivi = sub && (await getDoc(doc(db, 'promemoria', auth.currentUser.uid))).exists();
+  let attivi = sub && (await getDoc(doc(db, 'promemoria', auth.currentUser.uid))).exists();
+  // Telefono già iscritto ma account nuovo (rientrato con nome e PIN): l'iscrizione passa al nuovo account da sola;
+  // quella vecchia la cancella il server (stesso telefono, vale la più recente).
+  if (sub && !attivi && Notification.permission === 'granted') attivi = await salvaIscrizione(sub).then(() => true, () => false);
   box.classList.toggle('attivi', Boolean(attivi));
   inCima(!attivi);
   $('installa').hidden = !(attivi && invitoInstalla && !nonOra());
@@ -1029,6 +1032,11 @@ async function disegnaPromemoria() {
   b.hidden = false;
 }
 
+function salvaIscrizione(sub) {
+  const { endpoint, keys } = sub.toJSON();
+  return setDoc(doc(db, 'promemoria', auth.currentUser.uid), { id: io.id, endpoint, p256dh: keys.p256dh, auth: keys.auth });
+}
+
 async function attivaPromemoria() {
   $('p-tasto').disabled = true;
   try {
@@ -1037,8 +1045,7 @@ async function attivaPromemoria() {
     const chiave = Uint8Array.from(atob(VAPID.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
     const sub = (await reg.pushManager.getSubscription())
       ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chiave });
-    const { endpoint, keys } = sub.toJSON();
-    await setDoc(doc(db, 'promemoria', auth.currentUser.uid), { id: io.id, endpoint, p256dh: keys.p256dh, auth: keys.auth });
+    await salvaIscrizione(sub);
     reg.showNotification('Promemoria attivi', { body: 'Così ti arriveranno gli avvisi dei tuoi turni.', icon: 'icona.png' });
     avvisoBreve('Promemoria attivi'); // la striscia scende in fondo: lo diciamo anche qui
   } catch (e) {
